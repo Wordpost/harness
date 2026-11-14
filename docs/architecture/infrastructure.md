@@ -40,6 +40,14 @@ Source of truth для stack fingerprint, runtime topology, dependency manifests
 
 Если команды нет, записать `none` и причину. Не подставлять типовую команду без live evidence.
 
+### Command execution output
+
+- Шумный stdout/stderr сохранять в уникальный локальный лог в ignored или временном каталоге.
+- В контекст по каждой команде: команда/selection, исходный exit code, итог/count, путь к логу. Перенаправление/pipeline сохраняют exit code; незавершённый процесс не объявляется успешным.
+- При failure читать адресные фрагменты сохранённого лога; не перезапускать команду ради её вывода.
+- Поиск/чтение/queries/diff ограничивать paths, полями и диапазонами до вызова инструмента; инвентаризацию начинать с paths/counts.
+- Лимит вывода инструмента — дополнительный предел; обрезанный вывод не доказывает отсутствие ошибок. Расширять вывод по конкретной диагностической необходимости или прямому запросу пользователя.
+
 ### Docs validator contract
 
 Назначение, покрытие, режимы и настройка исключений принадлежат
@@ -49,7 +57,8 @@ Source of truth для stack fingerprint, runtime topology, dependency manifests
 
 | Surface / risk | Минимальный gate | Executor / live evidence |
 | --- | --- | --- |
-| Docs structure / owner routing | Docs structure из Commands | agent / `scripts/validate-docs.ps1` |
+| Markdown в [scope docs validator](../validate-docs.md#scope-и-исключения) | Docs structure из Commands + semantic owner/link/diff review | agent / `scripts/validate-docs.ps1` |
+| Skills и их resources | Формат skill, смысл и границы применения, изменённые ссылки/anchors; при изменении workflow — сценарий нового поведения и границы scope; при изменении scripts — их адресная проверка | `quick_validate.py` из `skill-creator` + manual/behavioral proof; общий docs validator skill не проверяет |
 | Изолированный behavior | `[INSERT_TARGETED_COMMAND_AND_EXACT_SELECTION_OR_NONE]` | `[INSERT_TARGETED_EXECUTOR_AND_REFERENCE]` |
 | Shared/public boundary | `[INSERT_BOUNDARY_GATE_AND_CONSUMER_AUDIT]` | `[INSERT_BOUNDARY_GATE_EXECUTOR_AND_REFERENCE]` |
 | Изменённый failure path (`INV-ERR-1`) | `[INSERT_ERROR_HANDLING_CHECK_HOOK_OR_MANUAL]`; применимый сценарий по [project error owner](./module-map.md#error-handling-boundaries) | `[INSERT_ERROR_CHECK_EXECUTOR_AND_REFERENCE]` |
@@ -64,8 +73,7 @@ Source of truth для stack fingerprint, runtime topology, dependency manifests
   reference или `--help` соответствующего runner.
 - Shared mutable resources: `[INSERT_SHARED_TEST_RESOURCES_AND_SERIAL_ORDER_OR_NONE]`.
 - Receipt: exact command/selection или manual flow, проверенные inputs/revision,
-  exit code, counts, actual result и короткий relevant failure tail. Полные логи
-  не копируются в contract docs.
+  exit code, counts, actual result; вывод и диагностика — по [Command execution output](#command-execution-output).
 - Required gate без результата остаётся непроверенным; infra failure отражается
   отдельно от product defect. Минимальность и closure — [INV-VER-*](./invariants.md).
 

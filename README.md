@@ -17,6 +17,7 @@ validator в целевом проекте; установка и обычные
 
 1. Собрать live evidence: существующие agent instructions/docs, manifests, CI, entrypoints, code references и `.env.example`. Production `.env` и secrets не читать.
 2. Сопоставить существующих owners с Session Router из `AGENTS.md`. Копировать только недостающие surfaces; ссылки и имена адаптировать под проект.
+   Применить [формат и хранение документов](./docs/architecture/guidelines.md#оформление-архитектурных-документов): встроить правила в существующего owner, если он уже есть, и направить туда ссылки harness. Начать с одного representative документа; проверить сохранность контрактов и навигацию, не задавать процент сокращения и не переносить доменные примеры исходного проекта.
 3. Заполнить `[INSERT_*]` по live evidence. Неприменимые строки/sections удалить либо явно пометить `none / not applicable`; факты не додумывать.
 4. Подтвердить module owners, shared/public boundaries, protected zones, commands, exact test selection, executor и shared test resources по коду/manifests/CI. Заполнить Verification Protocol; названия моделей, test runners и ограничения другого проекта не переносить.
    Для `INV-ERR-1` сопоставить существующий framework error entrypoint, wrappers и background/callback boundaries; заполнить [Error Handling Boundaries](./docs/architecture/module-map.md#error-handling-boundaries) ссылками на project owner и live code. Зафиксировать сохранение native cause/codes, public serialization, безопасную диагностику/корреляцию и expected vs critical classification. Alert channel указывать только если он нужен проекту; `none / not applicable` требует причины. Если механизма нет, явно описать отсутствие и требуемую boundary; установка harness не означает его реализацию.
@@ -34,6 +35,7 @@ validator в целевом проекте; установка и обычные
    - verification → Definition of Done + project commands;
    - phase task → roadmap → `active/` parent → step.
    - feature с catch/integration/callback → project error owner + `INV-ERR-1` + применимая failure-path проверка, без обязательного вызова skill.
+   - редактура документа → правило оформления + owning contract + его потребители; условия, ссылки и якоря сохранены, проверка выбрана по docs scope без обязательного запуска приложения.
 8. Запустить финальную проверку:
 
    ```powershell

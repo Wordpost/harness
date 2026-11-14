@@ -20,7 +20,7 @@ Registry проверяемых code-level правил и Definition of Done.
 | INV-BND-1 | У shared/public workflow один явный owner; adapters не дублируют domain behavior. | manual | API/UI/CLI/job boundary; [module-map.md](./module-map.md). |
 | INV-ENTRY-1 | Entrypoint валидирует input, делегирует owner и формирует response; business/data orchestration не расползается по adapters. | manual | Controller/handler/command/resolver edits. |
 | INV-TYPE-1 | External input разбирается и валидируется на boundary; unsafe type bypass не заменяет contract. | `[INSERT_TYPE_INVARIANT_STATUS]` | `[INSERT_TYPECHECK_OR_VALIDATION_HOOK]`. |
-| INV-SRP-1 | Границы code/docs определяются независимыми responsibilities и reasons to change; неделимый contract, acceptance criteria и evidence сохраняются целиком. Делить или сжимать их ради количества строк/слов запрещено. Перед `completed` итоговый diff и затронутые owners/consumers проверяются на конкретный overlap, смешение независимых responsibilities и cleanup, созданный правкой; известные нарушения исправляются у owner в текущем scope. | manual | Любое изменение; Responsibility Gate. |
+| INV-SRP-1 | Границы code/docs определяются независимыми responsibilities и reasons to change; неделимый contract, acceptance criteria и evidence сохраняются целиком. Делить или сжимать их ради количества строк/слов запрещено. | manual | Любое изменение; [Responsibility Gate](#responsibility-gate). |
 | INV-REUSE-1 | Новая util/service/helper/abstraction, wrapper, dependency или config обоснована конкретной текущей ответственностью/acceptance scenario и причиной недостаточности более простого варианта из OODA Decide. Перед вводом адресно проверить owners и call sites через `rg`; overlap переиспользовать/расширить. Гипотетическое будущее reuse не основание; один consumer/implementation сам по себе не запрещает необходимую boundary. | manual | New helper/layer, dependency or configuration; [OODA](../../AGENTS.md#ooda-runtime). |
 | INV-TX-1 | Связанные multi-step mutations атомарны там, где это поддерживается; irreversible/external effects выполняются только после успешного commit/state transition. | `[INSERT_TRANSACTION_INVARIANT_STATUS]` | Data writes, jobs, webhooks, messaging. |
 | INV-SEC-1 | Logs, errors и external responses не раскрывают credentials или sensitive payloads. | manual | Logging, integrations, incidents. |
@@ -30,25 +30,31 @@ Registry проверяемых code-level правил и Definition of Done.
 | INV-VER-3 | Infra/harness failure отделён от code defect и не выдаётся за green/red product verdict. | manual | Любой noisy/failed gate. |
 | INV-VER-4 | После изменения shared/public contract выполнен consumer audit: call sites, imports/re-exports, adapters, tests и docs. | manual | API/service/schema/event move or change. |
 
+## Responsibility Gate
+
+- При изменении owner/границы, расширении общего реестра/правил или вводе механизма до правки обоснуй размещение/reuse: path/symbol, решение и причина. Существующий файл сам по себе не обосновывает добавление независимой ответственности.
+- По итоговому diff исправь дубли, смешение responsibilities и cleanup в изменяемом scope у owner. Аудит shared/public consumers — по `INV-VER-4`.
+- Обоснование фиксируй в существующем step evidence или итоговом сообщении: path/symbol → проверенная граница → решение/исправление. Результаты тестов и общий `INV-* — PASS` его не заменяют.
+- Для остальных локальных правок достаточно актуального owner и выбранной проверки; отдельная SRP-запись и повторное чтение архитектуры не нужны. Известное нарушение в изменяемой границе исправляется до `completed`.
+
 ## Definition of Done
 
 Task, step или PR получает `completed` только если:
 
 1. Минимально достаточный gate зелёный либо infra failure явно отделён и не скрывает обязательную проверку.
 2. Automated invariants не красные; manual invariant debt не замаскирован.
-3. Новые механизмы проверены по `INV-REUSE-1`.
-4. Ownership и responsibilities проверены по `INV-ARCH-1` и `INV-SRP-1`.
-5. Contract доказан; consumers и boundary adapters обновлены.
-6. Durable contract change синхронизирован по `INV-ARCH-1`.
-7. Lifecycle и verification verdict не смешиваются: `blocked` status и `FAIL`/`PARTIAL`/`BASELINE` verdict не называются `completed`.
-8. Для изменённого failure path выполнен review по `INV-ERR-1` и применимая failure-path проверка; один happy-path PASS не доказывает этот контракт.
+3. Пройден [Responsibility Gate](#responsibility-gate).
+4. Contract доказан; consumers и boundary adapters обновлены.
+5. Durable contract change синхронизирован по `INV-ARCH-1`.
+6. Lifecycle и verification verdict не смешиваются: `blocked` status и `FAIL`/`PARTIAL`/`BASELINE` verdict не называются `completed`.
+7. Для изменённого failure path выполнен review по `INV-ERR-1` и применимая failure-path проверка; один happy-path PASS не доказывает этот контракт.
 
 ## Project Enforcement
 
 | ID / group | Tooling hook | Status |
 | --- | --- | --- |
 | Types / validation | `[INSERT_TYPECHECK_OR_VALIDATION_HOOK]` | `[INSERT_STATUS]` |
-| Ownership / SRP / reuse | Итоговый diff и targeted owner/consumer review по `INV-ARCH-1`, `INV-SRP-1`, `INV-REUSE-1` | manual |
+| Ownership / SRP / reuse | [Responsibility Gate](#responsibility-gate) | manual |
 | Tests | `[INSERT_TEST_HOOK]` | `[INSERT_STATUS]` |
 | Lint / formatting | `[INSERT_LINT_OR_FORMAT_HOOK]` | `[INSERT_STATUS]` |
 | Consumer/API checks | `[INSERT_CONSUMER_CHECK_HOOK_OR_MANUAL]` | `[INSERT_STATUS]` |

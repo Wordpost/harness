@@ -159,6 +159,32 @@ try {
 [phase]: ../phases/README.md'
     } -Exit 1 -Message 'Durable owner links back to phase state'
     Test-Fixture 'placeholder-strict' @{'docs/owner.md' = '[INSERT_FIXTURE]'} -Exit 1 -Message 'Unresolved placeholders'
+    foreach ($mention in @('Phase1', 'Phase 271', 'Фаза 902', 'Phase30', 'Phase 30', 'phase-30', 'PHASE_30', 'Фаза 30', 'фазы30', '`Phase30`', '**Phase30**', '[Phase30](../guide.md)', "~~~text`nPhase30`n~~~")) {
+        Test-Fixture ('architecture-phase-' + $passed) @{
+            'docs/guide.md' = '# Guide'
+            'docs/architecture/owner.md' = "# Owner`n`n$mention"
+        } -Exit 1 -Message 'Architecture document mentions phase state: docs/architecture/owner.md:[34]:'
+    }
+    Test-Fixture 'architecture-phase-nonstrict' @{
+        'docs/architecture/owner.md' = 'Phase30'
+    } -NonStrict -Exit 1 -Message 'Architecture document mentions phase state'
+    Test-Fixture 'architecture-phase-paths' @{
+        'docs/architecture/owner.md' = '# Owner
+
+`node .cache/phase4-readiness/native-consistency.mjs`
+`C:\jobs\Phase 30\file.md` `docs/phase-30.md` phase30.ps1
+[contract](<../Phase 30/contract.md>) [reference][source]
+[source]: ../phase30/contract.md
+microphase30 phase transitions; общие правила фаз.'
+        'docs/Phase 30/contract.md' = '# Contract'
+        'docs/phase30/contract.md' = '# Source'
+    }
+    Test-Fixture 'architecture-phase-after-path' @{
+        'docs/architecture/owner.md' = 'Read `docs/phase30.md`; Phase30 owns this.'
+    } -Exit 1 -Message 'Architecture document mentions phase state'
+    Test-Fixture 'phase-mentions-outside-architecture' @{
+        'docs/audits/example.md' = 'Phase30 / Фаза 30'
+    }
     Test-Fixture 'placeholder-warning' @{'docs/owner.md' = '[INSERT_FIXTURE]'} -NonStrict -Message '\[OK\].*1 warning'
     Test-Fixture 'duplicate-invariants' @{'docs/architecture/invariants.md' = "| INV-TEST-1 | A |`n| INV-TEST-1 | B |"} -Exit 1 -Message 'Duplicate invariant ID'
     $block = (1..50 | ForEach-Object { 'contract' + $_ }) -join ' '

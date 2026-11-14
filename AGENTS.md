@@ -2,16 +2,16 @@
 
 ## OODA Runtime
 
-1. **Observe:** выбери маршрут ниже; установи owner и один актуальный reference изменяемого поведения. Уже полученный актуальный контекст достаточен; недостающее читай адресно. Для docs-only reference — изменяемый contract и его реальный consumer, без обязательного поиска runtime-кода. Для любого изменения применяй `INV-ARCH-1`, `INV-SRP-1` и `INV-REUSE-1`; consumer audit при изменении shared/public boundary — по `INV-VER-4`.
+1. **Observe:** установи owner и один актуальный reference изменяемого поведения. Для docs-only reference — изменяемый contract и его реальный consumer, без обязательного поиска runtime-кода. Базовые invariants — `INV-ARCH-1` и `INV-SRP-1`; `INV-REUSE-1` применяй при новом механизме, `INV-VER-4` — при shared/public boundary.
 2. **Orient:** сопоставь contract с реальным кодом и проверками; проверь owner изменяемого поведения и границы responsibilities по этим invariants; явно назови существенные противоречия, допущения и неизвестные.
-3. **Decide:** для изменения задай binary success criteria. Выбирай первый вариант, полностью выполняющий target contract и обязательные invariants: подходящий existing project code → стандартный механизм платформы → установленная dependency → минимальный новый код. Основание для нового механизма — `INV-REUSE-1`.
+3. **Decide:** для изменения задай binary success criteria. До реализации нового механизма или делегирования назови owner, переиспользуемые components/dependencies и основание нового кода. Ограничение write scope не разрешает локальную замену shared owner. Выбирай первый вариант, полностью выполняющий target contract и обязательные invariants: подходящий existing project code → стандартный механизм платформы → установленная dependency → минимальный новый код. Основание для нового механизма — `INV-REUSE-1`.
 4. **Act:** меняй только файлы и контракты, необходимые для результата или cleanup, созданного самой правкой; выполни выбранный gate и обнови тот же owner, если contract изменился.
 
 **Re-orientation Gate:** если решение превращается в workaround, не требуемый контрактом compatibility shim, duplicate owner или заметно разрастается относительно задачи — остановись и вернись к Orient.
 
 ## Session Router
 
-Выбери основной маршрут по намерению и добавь применимые маршруты риска. Читай только нужные sections owners, live references и `INV-*` одним batch, если среда это поддерживает; пересекающийся контекст читай один раз.
+Выбери основной маршрут по задаче и добавь только фактические риски. Ссылки указывают owners; открывай недостающие sections, уже актуальный контекст используй повторно. Независимые чтения объединяй в batch.
 
 | Намерение / риск | Открыть следующим | Targeted `INV-*` |
 | --- | --- | --- |
@@ -41,7 +41,7 @@
 - **Single Home:** ownership и размещение contract — по `INV-ARCH-1`.
 - **AGENTS boundary:** здесь живут только runtime-router, gates и стабильный adapter. Текущие статус и фаза, история разработки, стек, команды и доменные контракты запрещены.
 - **No prose:** каждый блок хранит contract/boundary, owner/path, phase-local status/evidence, важное why или verification hook; пересказ, tutorial, журнал, длинный лог и копия owner text запрещены.
-- **Documentation:** index только маршрутизирует; phase хранит свой contract/status/verification; новый doc создаётся только для отдельного durable contract/read mode.
+- **Documentation:** index только маршрутизирует; phase хранит свой contract/status/verification; новый doc создаётся только для отдельного durable contract/read mode. Формат и хранение — [Guidelines](./docs/architecture/guidelines.md#оформление-архитектурных-документов).
 
 `docs/work`, `docs/plans`, `docs/audits` и `task.md` — temporary context, не durable truth. Проверяй их выводы по live code и переноси durable решение в owner из Session Router.
 
@@ -49,9 +49,8 @@
 
 - Для локальной правки с известным owner переходи к его файлу/секции и ближайшей проверке; module map нужен при неизвестном owner или отдельном architecture/ownership решении. Когда контекста достаточно, переходи к действию. Расширяй чтение только для конкретного неизвестного, противоречия или нового риска; применимые маршруты риска обязательны.
 - Ясная локальная правка вне существующей phase/step идёт прямо по OODA без отдельного документа плана и обязательного дополнительного reviewer. Условия создания phase — в [Phase Authoring Guide](./docs/phases/PHASE_AUTHORING_GUIDE.md#когда-нужна-фаза).
-- Вывод команд: success — команда, exit code и count; failure — релевантная ошибка и короткий лог.
-- Большие файлы и diff читать targeted; неизменённое не повторять.
-- Skills выбирать по текущей задаче; review skill — только для review/audit, docs-only edit не запускает runtime skills.
+- Перед вызовом инструмента ограничивай вывод команд, поиска и чтений по [Command execution output](./docs/architecture/infrastructure.md#command-execution-output): шумный вывод — в локальный лог, в контекст — краткий receipt и адресная диагностика.
+- Skills выбирай по требуемому действию, а не упоминанию технологии или имени skill. Редактирование инструкции не запускает описанный ею workflow; docs-only не подключает runtime skills. Review skill — только для review/audit.
 
 ## Project Adapter
 

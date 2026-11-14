@@ -33,6 +33,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/validate-docs.ps1 -S
   и повторными headings, а также explicit HTML `id`/`name`.
 - Запрет ссылок из architecture owners на phase artifacts и lifecycle indexes;
   ссылки на стабильные phase guide/templates допустимы.
+- Запрет номерных упоминаний фаз в `docs/architecture/`: `Phase30`, `Phase 30`,
+  `phase-30`, `Фаза 30` и падежные формы. Ошибка в обоих режимах с номером строки,
+  включая headings, link labels, inline/fenced code. Пути, имена файлов и link
+  destinations исключаются; оформление `Phase30` как code само по себе не исключение.
 - Запрет ссылок из поддерживаемого source на temporary docs; сам validator
   не участвует в этом consumer scan.
 - Exact duplicate длинных Markdown-блоков после нормализации пробелов:

@@ -148,6 +148,8 @@ MANUAL_BY_USER`; эта пометка не является evidence запус
 
 ## Writing Rules
 
+Общая форма текста и размещение знания — в [Guidelines](../architecture/guidelines.md#оформление-архитектурных-документов). Требования к составу phase/step ниже сохраняются; необязательность архитектурных разделов их не отменяет.
+
 - До activation step владеет target delta, а architecture doc — live contract;
   после activation durable факт
   принадлежит architecture owner, step ставит ссылку.

@@ -99,6 +99,37 @@ function Get-MarkdownWithoutFencedCode {
     return $lines -join "`n"
 }
 
+function Get-ArchitecturePhaseMentions {
+    param([AllowEmptyString()][string]$Content)
+
+    # Mask path spans, preserving offsets/newlines for diagnostics. Code formatting
+    # alone is not an exemption: `Phase30` is still a lifecycle reference.
+    $mask = [System.Text.RegularExpressions.MatchEvaluator]{
+        param($match)
+        return [regex]::Replace($match.Value, '[^\r\n]', ' ')
+    }
+    $text = $Content
+    foreach ($target in Get-MarkdownLinks $Content) {
+        if ($target -match '[/\\]|\.[a-zA-Z0-9]{1,12}(?:#.*)?$') {
+            $text = $text.Replace($target, [regex]::Replace($target, '[^\r\n]', ' '))
+        }
+    }
+    $text = [regex]::Replace($text, '(?s)(?<!`)(`+)(?!`)(?<code>.*?)(?<!`)\1(?!`)', [System.Text.RegularExpressions.MatchEvaluator]{
+        param($match)
+        if ($match.Groups['code'].Value -match '^(?:[A-Za-z]:)?[^\s`]*[/\\]') {
+            return [regex]::Replace($match.Value, '[^\r\n]', ' ')
+        }
+        return $match.Value
+    })
+    $text = [regex]::Replace($text, '[^\s`"''<>()[\]]*[/\\][^\s`"''<>()[\]]+|(?<![\p{L}\p{N}_])[\w.-]+\.[a-zA-Z][a-zA-Z0-9]{0,11}(?![\w.-])', $mask)
+    foreach ($match in [regex]::Matches($text, '(?i)(?<![\p{L}\p{N}_])(?:phase[ \t_-]*|фаз(?:а|ы|е|у|ой|ами|ах)?[ \t_-]*)\d+(?!\d)')) {
+        [pscustomobject]@{
+            Line = 1 + [regex]::Matches($text.Substring(0, $match.Index), '\n').Count
+            Text = $match.Value
+        }
+    }
+}
+
 function Get-NormalizedLongMarkdownBlocks {
     param([AllowEmptyString()][string]$Content)
 
@@ -206,6 +237,11 @@ $markdownFiles = @(
 foreach ($file in $markdownFiles) {
     $content = [string](Get-Content -LiteralPath $file.FullName -Raw -Encoding UTF8)
     $source = Get-RelativePath $file.FullName
+    if ($source -like 'docs/architecture/*') {
+        foreach ($mention in Get-ArchitecturePhaseMentions $content) {
+            Add-Issue "Architecture document mentions phase state: ${source}:$($mention.Line): $($mention.Text)"
+        }
+    }
     $isActivePhaseParent =
         $source -match '^docs/phases/active/phase-\d+-[^/]+\.md$'
     $isActivePhaseStep =
