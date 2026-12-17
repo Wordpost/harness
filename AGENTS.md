@@ -1,57 +1,49 @@
 # [INSERT_PROJECT_NAME] Agent Harness
 
-## OODA Runtime
+## Изменение проекта
 
-1. **Observe:** установи owner и один актуальный reference изменяемого поведения. Для docs-only reference — изменяемый contract и его реальный consumer, без обязательного поиска runtime-кода. Базовые invariants — `INV-ARCH-1` и `INV-SRP-1`; `INV-REUSE-1` применяй при новом механизме, `INV-VER-4` — при shared/public boundary.
-2. **Orient:** сопоставь contract с реальным кодом и проверками; проверь owner изменяемого поведения и границы responsibilities по этим invariants; явно назови существенные противоречия, допущения и неизвестные.
-3. **Decide:** для изменения задай binary success criteria. До реализации нового механизма или делегирования назови owner, переиспользуемые components/dependencies и основание нового кода. Ограничение write scope не разрешает локальную замену shared owner. Выбирай первый вариант, полностью выполняющий target contract и обязательные invariants: подходящий existing project code → стандартный механизм платформы → установленная dependency → минимальный новый код. Основание для нового механизма — `INV-REUSE-1`.
-4. **Act:** меняй только файлы и контракты, необходимые для результата или cleanup, созданного самой правкой; выполни выбранный gate и обнови тот же owner, если contract изменился.
+- Найди owner, актуальный reference и проверяемый критерий готовности. Для docs-only reference — изменяемый contract и его реальный consumer; runtime-код нужен только при связи с изменением. Сверяй contract с кодом и проверками; сообщай существенные противоречия, допущения и неизвестные.
+- Базовые invariants: `INV-ARCH-1`, `INV-SRP-1`; для нового механизма — `INV-REUSE-1`, для shared/public boundary — `INV-VER-4`. Определения и применимые ID читай адресно в [invariants.md](./docs/architecture/invariants.md).
+- Перед новым механизмом или делегированием определи owner и что можно переиспользовать. Выбирай первый вариант, выполняющий contract и invariants: код проекта → стандартный механизм платформы → установленная dependency → минимальный новый код по `INV-REUSE-1`. Write scope не разрешает дублировать или подменять shared owner.
+- Меняй необходимое для результата и cleanup, вызванного правкой. Выполни выбранные проверки и обязательные gates; при изменении contract обнови его owner. Workaround, ненужный compatibility shim, duplicate owner или несоразмерное разрастание — повод пересмотреть решение.
+- Инструменты и проверки выбирай по конкретному риску, предпочитая настроенные средства проекта. При performance-риске оцени рост работы с данными; заявление об ускорении подтверждай сравнением до и после.
 
-**Re-orientation Gate:** если решение превращается в workaround, не требуемый контрактом compatibility shim, duplicate owner или заметно разрастается относительно задачи — остановись и вернись к Orient.
+## Где искать контекст
 
-## Session Router
+Выбери маршрут задачи и добавь применимые маршруты риска. При известном owner читай нужную секцию и ближайшую проверку; module map нужен при неизвестном owner или новом architecture/ownership решении. Используй актуальный контекст повторно; независимые чтения объединяй. Когда контекста достаточно, действуй. Расширяй чтение только для конкретного неизвестного, противоречия или нового риска.
 
-Выбери основной маршрут по задаче и добавь только фактические риски. Ссылки указывают owners; открывай недостающие sections, уже актуальный контекст используй повторно. Независимые чтения объединяй в batch.
-
-| Намерение / риск | Открыть следующим | Targeted `INV-*` |
+| Задача / риск | Читать | Invariants |
 | --- | --- | --- |
-| Существующая phase/step задача | [docs/phases/README.md](./docs/phases/README.md) → `active/` parent → step | по риску шага; при closure `INV-VER-*` |
+| Существующая phase/step | [docs/phases/README.md](./docs/phases/README.md) → `active/` parent → step | по риску; при closure `INV-VER-*` |
 | Создать phase | [Phase Authoring Guide](./docs/phases/PHASE_AUTHORING_GUIDE.md) + [phase template](./docs/phases/templates/phase-template.md) + [step template](./docs/phases/templates/step-template.md) | `INV-ARCH-*`, `INV-VER-*` |
 | Переразбить или закрыть phase | [Phase Authoring Guide](./docs/phases/PHASE_AUTHORING_GUIDE.md) + `active/` parent + затронутые steps | `INV-ARCH-*`, `INV-VER-*` |
-| Изменение существующего module, API или shared workflow | owning technical doc; если owner неизвестен — [docs/architecture/module-map.md](./docs/architecture/module-map.md) | по затронутой boundary: `INV-BND-*`, `INV-ENTRY-*`, `INV-VER-4` |
-| Новое architecture или ownership decision | [docs/architecture/module-map.md](./docs/architecture/module-map.md) + затронутый owner | `INV-ARCH-*`, `INV-BND-*` |
-| Stack, scripts, env contract, CI или deploy | [docs/architecture/infrastructure.md](./docs/architecture/infrastructure.md) | `INV-ARCH-*`, `INV-VER-*` |
-| Новый локальный pattern или abstraction | [docs/architecture/guidelines.md](./docs/architecture/guidelines.md) | `INV-REUSE-*` |
-| Известная ловушка, incident или повторный баг | [docs/architecture/gotchas.md](./docs/architecture/gotchas.md) | ID риска из записи |
-| External input, types или sensitive output | owning technical doc; если owner неизвестен — [docs/architecture/module-map.md](./docs/architecture/module-map.md) | `INV-TYPE-*`, `INV-SEC-*` |
-| Mutation, transaction или side effect | owning technical doc; если owner неизвестен — [docs/architecture/module-map.md](./docs/architecture/module-map.md) | `INV-TX-*` |
-| Изменение failure path: catch/throw, integration, callback/job, unavailable outcome, log/alert | [Error Handling Boundaries](./docs/architecture/module-map.md#error-handling-boundaries) → project error owner + live failure reference | `INV-ERR-1`, `INV-SEC-1`, применимые `INV-TX-*` |
-| Verification или completion verdict | [Definition of Done](./docs/architecture/invariants.md#definition-of-done) + targeted search/range нужной команды в [Infrastructure](./docs/architecture/infrastructure.md#commands), не весь owner | `INV-VER-*` |
-| Completed phase context | [docs/phases/COMPLETED_PHASES.md](./docs/phases/COMPLETED_PHASES.md) → `completed/` parent | — |
-| Technical topic не распознан | [docs/architecture/module-map.md](./docs/architecture/module-map.md) + targeted search по code/docs | выбрать после нахождения owner |
+| Module, API или shared workflow | owning technical doc; неизвестный owner — [module-map.md](./docs/architecture/module-map.md) | по boundary: `INV-BND-*`, `INV-ENTRY-*`, `INV-VER-4` |
+| Новое architecture/ownership решение | [module-map.md](./docs/architecture/module-map.md) + затронутый owner | `INV-ARCH-*`, `INV-BND-*` |
+| Stack, scripts, env contract, CI, deploy | [Infrastructure](./docs/architecture/infrastructure.md) | `INV-ARCH-*`, `INV-VER-*` |
+| Новый pattern/abstraction | [Guidelines](./docs/architecture/guidelines.md) | `INV-REUSE-*` |
+| Известная ловушка, incident, повторный баг | [Gotchas](./docs/architecture/gotchas.md) | ID риска из записи |
+| External input, types, sensitive output | owning technical doc; неизвестный owner — [module-map.md](./docs/architecture/module-map.md) | `INV-TYPE-*`, `INV-SEC-*` |
+| Mutation, transaction, side effect | owning technical doc; неизвестный owner — [module-map.md](./docs/architecture/module-map.md) | `INV-TX-*` |
+| Failure path: catch/throw, integration, callback/job, unavailable outcome, log/alert | [Error Handling Boundaries](./docs/architecture/module-map.md#error-handling-boundaries) → project error owner + live failure reference | `INV-ERR-1`, `INV-SEC-1`, применимые `INV-TX-*` |
+| Verification/completion | [Definition of Done](./docs/architecture/invariants.md#definition-of-done) + нужная команда в [Infrastructure](./docs/architecture/infrastructure.md#commands) | `INV-VER-*` |
+| Завершённая phase | [COMPLETED_PHASES.md](./docs/phases/COMPLETED_PHASES.md) → `completed/` parent | — |
+| Неизвестная technical topic | [module-map.md](./docs/architecture/module-map.md) + адресный поиск по code/docs | после нахождения owner |
 
-Применимые ID находи одним targeted search в [invariants.md](./docs/architecture/invariants.md), а не чтением всего registry.
-Для failure path профильный маршрут обязателен, включая обычную feature-разработку без вызова skill.
+Применимые `INV-*` находи одним targeted search, не читай весь registry. Маршрут failure path обязателен при соответствующем изменении, включая feature-разработку без skill.
 
-## Hard Gates
+## Ограничения проекта
 
-- **Socratic:** если после Observe неоднозначность меняет contract, ownership или acceptance criteria — задай один точечный вопрос.
-- **Isolation:** не читать production `.env`, secrets, credentials и их dumps; использовать только safe example/template.
-- **Placeholders:** незаполненный `[INSERT_*]` означает «доисследовать», а не разрешение додумать факт.
-- **Single Home:** ownership и размещение contract — по `INV-ARCH-1`.
-- **AGENTS boundary:** здесь живут только runtime-router, gates и стабильный adapter. Текущие статус и фаза, история разработки, стек, команды и доменные контракты запрещены.
-- **No prose:** каждый блок хранит contract/boundary, owner/path, phase-local status/evidence, важное why или verification hook; пересказ, tutorial, журнал, длинный лог и копия owner text запрещены.
-- **Documentation:** index только маршрутизирует; phase хранит свой contract/status/verification; новый doc создаётся только для отдельного durable contract/read mode. Формат и хранение — [Guidelines](./docs/architecture/guidelines.md#оформление-архитектурных-документов).
+- Неоднозначность, меняющая contract, ownership или acceptance criteria, требует точечного вопроса после изучения доступного контекста.
+- Не читай production .env, secrets, credentials и dumps; используй safe example/template.
+- `[INSERT_*]` означает необходимость исследования. Не заполняй факты догадками.
+- Ясную локальную правку вне phase/step выполняй сам: отдельный план и дополнительный reviewer не обязательны. Условия создания phase — [Phase Authoring Guide](./docs/phases/PHASE_AUTHORING_GUIDE.md#когда-нужна-фаза).
+- Ограничивай вывод команд по [Command execution output](./docs/architecture/infrastructure.md#command-execution-output): шумный вывод — в локальный лог, в контекст — итог и адресная диагностика.
+- Skills выбирай по действию, а не упоминанию технологии. Редактирование инструкции не запускает описанный workflow; docs-only не запускает runtime workflow, review skills — только для review/audit.
 
-`docs/work`, `docs/plans`, `docs/audits` и `task.md` — temporary context, не durable truth. Проверяй их выводы по live code и переноси durable решение в owner из Session Router.
+## Документация
 
-## Context и skill hygiene
-
-- Для локальной правки с известным owner переходи к его файлу/секции и ближайшей проверке; module map нужен при неизвестном owner или отдельном architecture/ownership решении. Когда контекста достаточно, переходи к действию. Расширяй чтение только для конкретного неизвестного, противоречия или нового риска; применимые маршруты риска обязательны.
-- Ясная локальная правка вне существующей phase/step идёт прямо по OODA без отдельного документа плана и обязательного дополнительного reviewer. Условия создания phase — в [Phase Authoring Guide](./docs/phases/PHASE_AUTHORING_GUIDE.md#когда-нужна-фаза).
-- Перед вызовом инструмента ограничивай вывод команд, поиска и чтений по [Command execution output](./docs/architecture/infrastructure.md#command-execution-output): шумный вывод — в локальный лог, в контекст — краткий receipt и адресная диагностика.
-- Skills выбирай по требуемому действию, а не упоминанию технологии или имени skill. Редактирование инструкции не запускает описанный ею workflow; docs-only не подключает runtime skills. Review skill — только для review/audit.
-
-## Project Adapter
-
-- Documentation language: `[INSERT_DOCUMENTATION_LANGUAGE]`.
+- Ownership и размещение contract — по `INV-ARCH-1`. Index маршрутизирует; phase хранит свой contract/status/verification. Новый doc нужен только отдельному durable contract/read mode; формат и хранение — [Guidelines](./docs/architecture/guidelines.md#оформление-архитектурных-документов).
+- Здесь хранятся маршруты, ограничения и стабильные особенности проекта. Статус, история, стек, команды и доменные контракты остаются у профильных owners; ссылки на них разрешены.
+- В документации сохраняй contract/boundary, owner/path, phase-local status/evidence, важное why или verification hook. Не дублируй owner text; исключай пересказ, tutorial, журнал и длинные логи.
+- `docs/work`, `docs/plans`, `docs/audits`, `task.md` — временный контекст. Проверяй выводы по live code и переноси durable решения в профильный owner.
+- Язык документации: `[INSERT_DOCUMENTATION_LANGUAGE]`.

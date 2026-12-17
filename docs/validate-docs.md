@@ -27,16 +27,21 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/validate-docs.ps1 -S
   Пути `phase-N/step-*` и `../phase-N-name.md` допустимы как exact examples только
   внутри двух phase templates.
 - Local links: inline destinations со скобками, angle brackets и titles;
-  full/collapsed/shortcut references с однострочными definitions. Fenced code
-  и inline code examples исключены из разбора links.
+  full/collapsed/shortcut references с однострочными definitions, включая code
+  в link labels. Fenced code и ссылки целиком внутри inline code не разбираются.
 - Локальные `.md` fragments: ATX/Setext headings с text/code/emphasis, Unicode
   и повторными headings, а также explicit HTML `id`/`name`.
-- Запрет ссылок из architecture owners на phase artifacts и lifecycle indexes;
-  ссылки на стабильные phase guide/templates допустимы.
-- Запрет номерных упоминаний фаз в `docs/architecture/`: `Phase30`, `Phase 30`,
-  `phase-30`, `Фаза 30` и падежные формы. Ошибка в обоих режимах с номером строки,
-  включая headings, link labels, inline/fenced code. Пути, имена файлов и link
-  destinations исключаются; оформление `Phase30` как code само по себе не исключение.
+- Запрет local links из `docs/architecture/` на любые пути в `docs/phases/`,
+  включая roadmap, map, indexes и отсутствующие targets. Исключения — стабильный
+  `PHASE_AUTHORING_GUIDE.md` и каталог `templates/`; относительные пути нормализуются.
+- Запрет lifecycle mentions в `docs/architecture/`: `Phase30`, `Phase 30`,
+  `phase-30`, `Phase N`, `Фаза 30` и падежные формы, а также IDs `B1`–`B8`,
+  `F1`–`F2` с необязательным номером шага (например, `B1-03`). Ошибка в обоих
+  режимах с номером строки. Упоминания фаз проверяются и в inline/fenced code;
+  для IDs inline code, URLs, пути, имена файлов и цветовые литералы с `#`
+  исключены, но видимый Markdown link text проверяется, в том числе в inline code.
+  Текстовый `F1` или `B1` может обозначать независимое понятие и потребовать
+  ручной проверки.
 - Запрет ссылок из поддерживаемого source на temporary docs; сам validator
   не участвует в этом consumer scan.
 - Exact duplicate длинных Markdown-блоков после нормализации пробелов:

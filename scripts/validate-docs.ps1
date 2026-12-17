@@ -21,6 +21,7 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $errors = [System.Collections.Generic.List[string]]::new()
 $warnings = [System.Collections.Generic.List[string]]::new()
+$auditPathPrefix = (Join-Path $repoRoot 'docs/audits') + [IO.Path]::DirectorySeparatorChar
 $anchorCache = @{}
 
 function Get-RelativePath {
@@ -102,18 +103,23 @@ function Get-MarkdownWithoutFencedCode {
 function Get-ArchitecturePhaseMentions {
     param([AllowEmptyString()][string]$Content)
 
-    # Mask path spans, preserving offsets/newlines for diagnostics. Code formatting
-    # alone is not an exemption: `Phase30` is still a lifecycle reference.
+    # Mask destinations, paths and URLs without masking identical visible link text.
+    # Preserve offsets/newlines for diagnostics; fenced code is intentionally checked.
     $mask = [System.Text.RegularExpressions.MatchEvaluator]{
         param($match)
         return [regex]::Replace($match.Value, '[^\r\n]', ' ')
     }
-    $text = $Content
-    foreach ($target in Get-MarkdownLinks $Content) {
-        if ($target -match '[/\\]|\.[a-zA-Z0-9]{1,12}(?:#.*)?$') {
-            $text = $text.Replace($target, [regex]::Replace($target, '[^\r\n]', ' '))
-        }
-    }
+    $text = [regex]::Replace($Content, '(?m)^ {0,3}\[[^\]\r\n]+\]:[ \t]*(?:<[^>\r\n]+>|\S+)(?:[ \t]+[^\r\n]*)?$', $mask)
+    $inlinePattern = '(?<label>\[(?:\\.|[^\]\\])*\])(?<destination>\(\s*(?:<[^<>\r\n]*>|(?:\\.|[^\s()\\]|\((?<depth>)|\)(?<-depth>))*(?(depth)(?!)))\s*(?:(?:"[^"]*"|''[^'']*''|\([^)]*\))\s*)?\))'
+    $text = [regex]::Replace($text, $inlinePattern, [System.Text.RegularExpressions.MatchEvaluator]{
+        param($match)
+        return $match.Groups['label'].Value + [regex]::Replace($match.Groups['destination'].Value, '[^\r\n]', ' ')
+    })
+    # A reference identifier is not displayed; its first bracket remains link text.
+    $text = [regex]::Replace($text, '(\[[^\]\r\n]+\])(?<reference>\[[^\]\r\n]*\])', [System.Text.RegularExpressions.MatchEvaluator]{
+        param($match)
+        return $match.Groups[1].Value + [regex]::Replace($match.Groups['reference'].Value, '[^\r\n]', ' ')
+    })
     $text = [regex]::Replace($text, '(?s)(?<!`)(`+)(?!`)(?<code>.*?)(?<!`)\1(?!`)', [System.Text.RegularExpressions.MatchEvaluator]{
         param($match)
         if ($match.Groups['code'].Value -match '^(?:[A-Za-z]:)?[^\s`]*[/\\]') {
@@ -121,11 +127,37 @@ function Get-ArchitecturePhaseMentions {
         }
         return $match.Value
     })
-    $text = [regex]::Replace($text, '[^\s`"''<>()[\]]*[/\\][^\s`"''<>()[\]]+|(?<![\p{L}\p{N}_])[\w.-]+\.[a-zA-Z][a-zA-Z0-9]{0,11}(?![\w.-])', $mask)
-    foreach ($match in [regex]::Matches($text, '(?i)(?<![\p{L}\p{N}_])(?:phase[ \t_-]*|фаз(?:а|ы|е|у|ой|ами|ах)?[ \t_-]*)\d+(?!\d)')) {
-        [pscustomobject]@{
-            Line = 1 + [regex]::Matches($text.Substring(0, $match.Index), '\n').Count
-            Text = $match.Value
+    $text = [regex]::Replace($text, '(?i)\b[a-z][a-z0-9+.-]*://[^\s<>`]+|[^\s`"''<>()[\]]*[/\\][^\s`"''<>()[\]]+|(?<![\p{L}\p{N}_])[\w.-]+\.[a-zA-Z][a-zA-Z0-9]{0,11}(?![\w.-])', $mask)
+    $idText = [regex]::Replace($text, '(?s)(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)', $mask)
+    # Link text is semantic even when formatted as code, unlike standalone code.
+    $labels = [System.Collections.Generic.List[System.Text.RegularExpressions.Group]]::new()
+    $linkText = [regex]::Replace($Content, '(?s)(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)', $mask)
+    foreach ($label in [regex]::Matches($linkText, '\[[^\]\r\n]*\]')) {
+        $linkText = $linkText.Remove($label.Index, $label.Length).Insert($label.Index, $Content.Substring($label.Index, $label.Length))
+    }
+    foreach ($link in [regex]::Matches($linkText, $inlinePattern)) { $labels.Add($link.Groups['label']) }
+    $definitions = @{}
+    foreach ($definition in [regex]::Matches($linkText, '(?m)^ {0,3}\[(?<label>[^\]\r\n]+)\]:[ \t]*(?:<[^>\r\n]+>|\S+)')) {
+        $definitions[[regex]::Replace($definition.Groups['label'].Value.Trim(), '\s+', ' ')] = $true
+    }
+    foreach ($link in [regex]::Matches($linkText, '(?<label>\[(?<visible>[^\]\r\n]+)\])(?:\[(?<reference>[^\]\r\n]*)\])?(?!\()')) {
+        $reference = $link.Groups['reference'].Value
+        if ([string]::IsNullOrEmpty($reference)) { $reference = $link.Groups['visible'].Value }
+        $reference = [regex]::Replace($reference.Trim(), '\s+', ' ')
+        if ($definitions.ContainsKey($reference)) { $labels.Add($link.Groups['label']) }
+    }
+    foreach ($label in $labels) {
+        $idText = $idText.Remove($label.Index, $label.Length).Insert($label.Index, $text.Substring($label.Index, $label.Length))
+    }
+    foreach ($check in @(
+        @{ Text = $text; Pattern = '(?i)(?<![\p{L}\p{N}_])(?:phase[ \t_-]*|фаз(?:а|ы|е|у|ой|ами|ах)?[ \t_-]*)(?:\d+|n(?![\p{L}\p{N}_]))(?!\d)' },
+        @{ Text = $idText; Pattern = '(?i)(?<![\p{L}\p{N}_#-])(?:B[1-8]|F[12])(?:[-\u2010-\u2015]\d+)?(?![\p{L}\p{N}_-])' }
+    )) {
+        foreach ($match in [regex]::Matches($check.Text, $check.Pattern)) {
+            [pscustomobject]@{
+                Line = 1 + [regex]::Matches($check.Text.Substring(0, $match.Index), '\n').Count
+                Text = $match.Value
+            }
         }
     }
 }
@@ -154,7 +186,16 @@ function Get-MarkdownLinks {
     param([AllowEmptyString()][string]$Content)
 
     $text = Get-MarkdownWithoutFencedCode $Content
-    $text = [regex]::Replace($text, '(?s)(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)', '')
+    $unmasked = $text
+    $text = [regex]::Replace($text, '(?s)(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)', [System.Text.RegularExpressions.MatchEvaluator]{
+        param($match)
+        return [regex]::Replace($match.Value, '[^\r\n]', ' ')
+    })
+    # Restore code inside actual labels, but not apparent links inside code spans.
+    foreach ($match in [regex]::Matches($text, '(?<label>\[[^\]\r\n]*\])')) {
+        $label = $match.Groups['label']
+        $text = $text.Remove($label.Index, $label.Length).Insert($label.Index, $unmasked.Substring($label.Index, $label.Length))
+    }
     $definitions = @{}
     $definitionPattern = '(?m)^ {0,3}\[(?<label>[^\]\r\n]+)\]:[ \t]*(?:<(?<target>[^>\r\n]+)>|(?<target>\S+))(?:[ \t]+[^\r\n]*)?$'
     foreach ($match in [regex]::Matches($text, $definitionPattern)) {
@@ -294,21 +335,26 @@ foreach ($file in $markdownFiles) {
             continue
         }
 
-        if (-not (Test-Path -LiteralPath $candidate)) {
-            Add-Issue "Broken local link '$target' in $source"
+        if ($candidate -ne $file.FullName -and $candidate.StartsWith($auditPathPrefix, [StringComparison]::OrdinalIgnoreCase)) {
+            Add-Issue "Link to temporary audit: $source -> $target"
             continue
         }
 
         $phaseRoot = Join-Path $repoRoot 'docs/phases'
+        $templateRoot = Join-Path $phaseRoot 'templates'
         if (
-            $source -like 'docs/architecture/*' -and (
-                $candidate.StartsWith((Join-Path $phaseRoot 'active') + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase) -or
-                $candidate.StartsWith((Join-Path $phaseRoot 'completed') + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase) -or
-                $candidate -eq (Join-Path $phaseRoot 'README.md') -or
-                $candidate -eq (Join-Path $phaseRoot 'COMPLETED_PHASES.md')
-            )
+            $source -like 'docs/architecture/*' -and
+            ($candidate -eq $phaseRoot -or $candidate.StartsWith($phaseRoot + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) -and
+            $candidate -ne (Join-Path $phaseRoot 'PHASE_AUTHORING_GUIDE.md') -and
+            $candidate -ne $templateRoot -and
+            -not $candidate.StartsWith($templateRoot + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)
         ) {
             Add-Issue "Durable owner links back to phase state: $source -> $target"
+        }
+
+        if (-not (Test-Path -LiteralPath $candidate)) {
+            Add-Issue "Broken local link '$target' in $source"
+            continue
         }
 
         if ($parts.Count -gt 1 -and $parts[1].Length -gt 0 -and [IO.Path]::GetExtension($candidate) -eq '.md' -and

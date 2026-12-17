@@ -135,6 +135,8 @@ try {
     }
     Test-Fixture 'reference-missing' @{'docs/link.md' = "[API][api]`n`n[api]: missing.md"} -Exit 1 -Message 'Broken local link'
     Test-Fixture 'inline-missing' @{'docs/link.md' = '[missing](missing.md)'} -Exit 1 -Message 'Broken local link'
+    Test-Fixture 'code-label-missing' @{'docs/link.md' = '[`missing`](missing.md)'} -Exit 1 -Message 'Broken local link'
+    Test-Fixture 'code-label-reference-missing' @{'docs/link.md' = "[``missing``][ref]`n`n[ref]: missing.md"} -Exit 1 -Message 'Broken local link'
     Test-Fixture 'anchors' @{
         'docs/api.md' = "# API`n## Раздел API`n## Раздел API`n## Вызов ``run()```n`nSetext`n------`n`n<a id='explicit'></a>"
         'docs/link.md' = '# Links
@@ -158,12 +160,90 @@ try {
 
 [phase]: ../phases/README.md'
     } -Exit 1 -Message 'Durable owner links back to phase state'
+    foreach ($target in @('../phases/barber-b1-transfer-map.md', '../phases/barber-roadmap.md', '../phases/other/note.md', '../phases/active/phase-1-example.md', '../phases/completed/phase-1-example.md')) {
+        Test-Fixture ('phase-artifact-' + $passed) @{
+            'docs/architecture/owner.md' = "[artifact]($target)"
+        } -Exit 1 -Message 'Durable owner links back to phase state'
+    }
+    Test-Fixture 'phase-map-references' @{
+        'docs/phases/barber-b1-transfer-map.md' = '# Map'
+        'docs/architecture/owner.md' = '[full][map] [collapsed][] [shortcut]
+
+[map]: ../phases/barber-b1-transfer-map.md
+[collapsed]: ../phases/barber-b1-transfer-map.md
+[shortcut]: ../phases/barber-b1-transfer-map.md'
+    } -Exit 1 -Message '(?s)Durable owner links back to phase state.*Durable owner links back to phase state.*Durable owner links back to phase state'
+    Test-Fixture 'phase-code-formatted-labels' @{
+        'docs/phases/map.md' = '# Map'
+        'docs/architecture/owner.md' = '[`map`](../phases/map.md) [`map`][ref] [`shortcut`]
+
+[ref]: ../phases/map.md
+[`shortcut`]: ../phases/map.md'
+    } -Exit 1 -Message '(?s)Durable owner links back to phase state.*Durable owner links back to phase state.*Durable owner links back to phase state'
+    Test-Fixture 'phase-links-inside-code' @{
+        'docs/architecture/owner.md' = '`[map](../phases/missing.md)`'
+    }
+    Test-Fixture 'phase-normalized-path' @{
+        'docs/architecture/owner.md' = '[map](../phases/templates/../barber%2Db1%2Dtransfer%2Dmap.md#x)'
+    } -Exit 1 -Message 'Durable owner links back to phase state'
+    Test-Fixture 'phase-policy-templates' @{
+        'docs/phases/templates/phase-template.md' = '# Template'
+        'docs/phases/templates/nested/rules.md' = '# Rules'
+        'docs/architecture/owner.md' = '[template](../phases/templates/phase-template.md) [rules](../phases/templates/nested/rules.md)'
+    }
+    Test-Fixture 'link-to-existing-audit' @{
+        'docs/audits/review.md' = '# Findings'
+        'docs/owner.md' = '[report](audits/review.md#findings)'
+    } -Exit 1 -Message 'Link to temporary audit: docs/owner\.md -> audits/review\.md#findings'
+    Test-Fixture 'audit-outgoing-and-self-links' @{
+        'docs/audits/review.md' = "# Findings`n`n[contract](../owner.md) [section](#findings)"
+        'docs/owner.md' = '[reference](audits-extra/reference.md)'
+        'docs/audits-extra/reference.md' = '# Reference'
+    }
+    Test-Fixture 'phase-directory-boundary' @{
+        'docs/phases-extra/map.md' = '# Map'
+        'docs/architecture/owner.md' = '[map](../phases-extra/map.md)'
+    }
     Test-Fixture 'placeholder-strict' @{'docs/owner.md' = '[INSERT_FIXTURE]'} -Exit 1 -Message 'Unresolved placeholders'
     foreach ($mention in @('Phase1', 'Phase 271', 'Фаза 902', 'Phase30', 'Phase 30', 'phase-30', 'PHASE_30', 'Фаза 30', 'фазы30', '`Phase30`', '**Phase30**', '[Phase30](../guide.md)', "~~~text`nPhase30`n~~~")) {
         Test-Fixture ('architecture-phase-' + $passed) @{
             'docs/guide.md' = '# Guide'
             'docs/architecture/owner.md' = "# Owner`n`n$mention"
         } -Exit 1 -Message 'Architecture document mentions phase state: docs/architecture/owner.md:[34]:'
+    }
+    foreach ($mention in @('B1', 'B1-01', 'B1‑02', 'B2', 'B8-99', 'F1', 'F2-01', '[B1-03](../guide.md)', '[`B1-03`](../guide.md)', '[B1-03][source]', '[`F1`][source]', '[Phase30](Phase30)', 'фазой 30', 'фазами 30', 'фазах 30')) {
+        Test-Fixture ('architecture-id-' + $passed) @{
+            'docs/guide.md' = '# Guide'
+            'docs/architecture/Phase30' = '# File'
+            'docs/architecture/owner.md' = "# Owner`n`n$mention`n`n[source]: ../guide.md"
+        } -Exit 1 -Message 'Architecture document mentions phase state: docs/architecture/owner.md:3:'
+    }
+    Test-Fixture 'architecture-technical-identifiers' @{
+        'docs/architecture/owner.md' = '# Owner
+
+`B1-03` `F1` `B1` `https://example.invalid/B1-03` https://example.invalid/B1-03
+`evidence/B1-03.log` evidence/B1-03.log B1-03.log B1-03.ts
+`[B1-03](../evidence/B1-03.md)`
+AB1 B10 B9 F3 F10 A-B1 B1-03-extra B1_03 #F1 #B1 #F1-03
+[technical](../evidence/B1-03.md) [technical][source]
+[source]: ../evidence/F1.md'
+        'docs/evidence/B1-03.md' = '# Evidence'
+        'docs/evidence/F1.md' = '# Evidence'
+    }
+    Test-Fixture 'architecture-id-code-shortcut' @{
+        'docs/guide.md' = '# Guide'
+        'docs/architecture/owner.md' = "[``B1``]`n`n[``B1``]: ../guide.md"
+    } -Exit 1 -Message 'Architecture document mentions phase state: docs/architecture/owner.md:1: B1'
+    Test-Fixture 'architecture-id-after-code' @{
+        'docs/architecture/owner.md' = '`B1-03` is technical; B1-03 is lifecycle.'
+    } -Exit 1 -Message 'Architecture document mentions phase state: docs/architecture/owner.md:1: B1-03'
+    foreach ($mention in @('Phase N', 'phase-N', 'Фаза N', '[`Phase N`](../guide.md)', 'Phase N2')) {
+        $expectedExit = if ($mention -eq 'Phase N2') { 0 } else { 1 }
+        $expectedMessage = if ($expectedExit -eq 0) { '\[OK\]' } else { 'Architecture document mentions phase state: docs/architecture/owner.md:3:' }
+        Test-Fixture ('architecture-phase-n-' + $passed) @{
+            'docs/guide.md' = '# Guide'
+            'docs/architecture/owner.md' = "# Owner`n`n$mention"
+        } -Exit $expectedExit -Message $expectedMessage
     }
     Test-Fixture 'architecture-phase-nonstrict' @{
         'docs/architecture/owner.md' = 'Phase30'
